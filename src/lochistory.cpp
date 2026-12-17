@@ -70,6 +70,17 @@ bool operator<(const Language &a, const Language &b) {
 // Functions
 
 /**
+ * Get the number of milliseconds since epoch.
+ * 
+ * @return Milliseconds since epoch.
+ */
+long get_time_ms() {
+    return chrono::duration_cast<chrono::milliseconds>(
+            chrono::system_clock::now().time_since_epoch()
+        ).count();
+}
+
+/**
  * Get and throw most recent error from git2.
  * 
  * Output includes the error returned by the failed function, and the category
@@ -139,6 +150,7 @@ vector<Commit> create_loc_history(
     git_repository *repo = nullptr;
     filesystem::path repo_path;
     string repo_name = git_repo_path.substr(git_repo_path.rfind('/') + 1);
+    filesystem::path lock_path = "";
 
     // Get Repository Name
 
@@ -146,109 +158,141 @@ vector<Commit> create_loc_history(
 
         // URL
 
-        // Setup Target Directory
+        // Get Target Directory
 
         if (repo_name.rfind(".git") == repo_name.length() - 4)
             repo_name = repo_name.substr(0, repo_name.length() - 4);
 
-        repo_path = "/tmp/git-loc-history/" + repo_name + to_string(Definitions::get_time_ms());
-        filesystem::remove_all(repo_path);
-        filesystem::create_directories(repo_path);
-        int error;
+        if (cache_repo) {
 
-        // Cloning Repository
+            string cache_file = git_repo_path.substr(git_repo_path.find('/') + 2);
+            replace(cache_file.begin(), cache_file.end(), '/', '_');
+            repo_path =
+                cache_path / "cloned-repositories" / filesystem::path(cache_file);
+            lock_path = repo_path / ".lock";
 
-        if (on_progress != nullptr) {
-
-            // Create Class for Function Captures
-
-            class Captures {
-                public:
-                    Captures(
-                        function<void(int)> on_progress,
-                        function<void(string)> on_section_change,
-                        const long start, long &last_update_ptr
-                    ) : on_progress(on_progress), on_section_change(on_section_change),
-                        start(start), last_update_ptr(last_update_ptr) {}
-
-                    function<void(int)> on_progress;
-                    function<void(string)> on_section_change;
-                    const long start;
-                    long &last_update_ptr;
-            };
-            Captures captures = Captures(on_progress, on_section_change, start, last_update);
-
-            // Progress Callback Function
-
-            auto progress_callback = [](const git_transfer_progress *stats, void *payload) -> int {
-
-                // Unpack Payload
-
-                static Captures captures = *static_cast<Captures *>(payload);
-                static function<void(int)> on_progress = captures.on_progress;
-                static function<void(string)> on_section_change = captures.on_section_change;
-                static long start = captures.start;
-                static long &last_update_ptr = captures.last_update_ptr;
-
-                // Section Change Notification Tracking
-
-                static bool notified_objects = false;
-                static bool notified_deltas = false;
-
-                // Run Progress Function
-
-                bool run_progress = false;
-                const long time_now = Definitions::get_time_ms();
-                if (time_now - last_update_ptr > UPDATE_DELAY) {
-                    run_progress = true;
-                    last_update_ptr = time_now;
-                }
-
-                if (stats->total_objects > 0) {
-                    if (run_progress)
-                        on_progress(int(round(
-                            OBJECTS_PCT * stats->received_objects / stats->total_objects * 100
-                        )));
-                    if (!notified_objects) {
-                        notified_objects = true;
-                        on_section_change(OBJECTS_STR);
-                    }
-                } else {
-                    if (run_progress)
-                        on_progress(int(round(
-                            (
-                                OBJECTS_PCT +
-                                DELTAS_PCT * stats->indexed_deltas / stats->total_deltas
-                            ) * 100
-                        )));
-                    if (!notified_deltas) {
-                        notified_deltas = true;
-                        on_section_change(DELTAS_STR);
-                    }
-                }
-
-                return 0;
-
-            };
-
-            // Create Clone Options
-
-            git_clone_options opts = GIT_CLONE_OPTIONS_INIT;
-            opts.fetch_opts.callbacks.transfer_progress =
-                static_cast<git_transfer_progress_cb>(progress_callback);
-            opts.fetch_opts.callbacks.payload = &captures;
-
-            // Clone Repository
-
-            error = git_clone(&repo, git_repo_path.c_str(), repo_path.c_str(), &opts);
+            if (filesystem::exists(lock_path))
+                throw runtime_error("Repository " + repo_name + " already open.");
+            ofstream lock_file(lock_path);
+            lock_file.close();
 
         } else {
 
-            error = git_clone(&repo, git_repo_path.c_str(), repo_path.c_str(), nullptr);
+            repo_path =
+                "/tmp/git-loc-history/" / filesystem::path(repo_name + to_string(get_time_ms()));
+            filesystem::remove_all(repo_path);
+            filesystem::create_directories(repo_path);
 
         }
 
-        if (error != 0) throw_git_error("git_clone", error);
+        // Open Repository
+
+        if (filesystem::exists(repo_path)) {
+
+            // Open Cached Repository
+
+            int error = git_repository_open(&repo, repo_path.c_str());
+            if (error != 0) throw_git_error("git_repository_open cached repository", error);
+
+        } else {
+
+            // Clone Repository
+
+            int error;
+
+            if (on_progress != nullptr) {
+
+                // Create Class for Function Captures
+
+                class Captures {
+                    public:
+                        Captures(
+                            function<void(int)> on_progress,
+                            function<void(string)> on_section_change,
+                            const long start, long &last_update_ptr
+                        ) : on_progress(on_progress), on_section_change(on_section_change),
+                            start(start), last_update_ptr(last_update_ptr) {}
+
+                        function<void(int)> on_progress;
+                        function<void(string)> on_section_change;
+                        const long start;
+                        long &last_update_ptr;
+                };
+                Captures captures = Captures(on_progress, on_section_change, start, last_update);
+
+                // Progress Callback Function
+
+                auto progress_callback = [](const git_transfer_progress *stats, void *payload) -> int {
+
+                    // Unpack Payload
+
+                    static Captures captures = *static_cast<Captures *>(payload);
+                    static function<void(int)> on_progress = captures.on_progress;
+                    static function<void(string)> on_section_change = captures.on_section_change;
+                    static long start = captures.start;
+                    static long &last_update_ptr = captures.last_update_ptr;
+
+                    // Section Change Notification Tracking
+
+                    static bool notified_objects = false;
+                    static bool notified_deltas = false;
+
+                    // Run Progress Function
+
+                    bool run_progress = false;
+                    const long time_now = get_time_ms();
+                    if (time_now - last_update_ptr > UPDATE_DELAY) {
+                        run_progress = true;
+                        last_update_ptr = time_now;
+                    }
+
+                    if (stats->total_objects > 0) {
+                        if (run_progress)
+                            on_progress(int(round(
+                                OBJECTS_PCT * stats->received_objects / stats->total_objects * 100
+                            )));
+                        if (!notified_objects) {
+                            notified_objects = true;
+                            on_section_change(OBJECTS_STR);
+                        }
+                    } else {
+                        if (run_progress)
+                            on_progress(int(round(
+                                (
+                                    OBJECTS_PCT +
+                                    DELTAS_PCT * stats->indexed_deltas / stats->total_deltas
+                                ) * 100
+                            )));
+                        if (!notified_deltas) {
+                            notified_deltas = true;
+                            on_section_change(DELTAS_STR);
+                        }
+                    }
+
+                    return 0;
+
+                };
+
+                // Create Clone Options
+
+                git_clone_options opts = GIT_CLONE_OPTIONS_INIT;
+                opts.fetch_opts.callbacks.transfer_progress =
+                    static_cast<git_transfer_progress_cb>(progress_callback);
+                opts.fetch_opts.callbacks.payload = &captures;
+
+                // Clone Repository
+
+                error = git_clone(&repo, git_repo_path.c_str(), repo_path.c_str(), &opts);
+
+            } else {
+
+                error = git_clone(&repo, git_repo_path.c_str(), repo_path.c_str(), nullptr);
+
+            }
+
+            if (error != 0) throw_git_error("git_clone", error);
+
+        }
 
     } else {
         // git_repo_path is a filesystem path
@@ -256,7 +300,7 @@ vector<Commit> create_loc_history(
         repo_path = git_repo_path;
 
         int error = git_repository_open(&repo, repo_path.c_str());
-        if (error != 0) throw_git_error("git_repository_open", error);
+        if (error != 0) throw_git_error("git_repository_open local repository", error);
 
     }
 
@@ -279,13 +323,14 @@ vector<Commit> create_loc_history(
     */
 
     vector<Commit> cache_commits = {};
-    const string cache_dir = Definitions::get_path_cached_results();
-    const string cache_path = cache_dir + "/" + repo_name;
+    const filesystem::path results_cache_dir = cache_path / filesystem::path("cached-results");
+    const string results_cache_path = results_cache_dir / filesystem::path(repo_name);
 
-    if (filesystem::exists(cache_path)) {
+    if (filesystem::exists(results_cache_path)) {
         try {
 
-            ifstream cache_file(cache_path);
+            ifstream cache_file(results_cache_path);
+            if (!cache_file.is_open()) goto exited_caching;
 
             // Results Format Version
 
@@ -346,9 +391,13 @@ vector<Commit> create_loc_history(
 
                 cache_commits.push_back(commit);
 
+                // Close Cache File
+
+                cache_file.close();
+
             }
 
-        } catch (const runtime_error &e) {
+        } catch (runtime_error) {
             // Invalid format causing error in getline(), file reading error, etc.
             cache_commits = {};
         }
@@ -398,15 +447,15 @@ vector<Commit> create_loc_history(
             // Check if Path in Excluded Paths
 
             bool excluded = false;
-            for (const string &exc_path : excluded_paths) {
-                if (exc_path.size() == 0) continue;
-                if (exc_path[0] == '/') {
-                    string rel_path = repo_path.string() + exc_path;
-                    if (path.string().starts_with(rel_path)) {
+            for (const filesystem::path &exc_path : excluded_paths) {
+                if (exc_path.string().size() == 0) continue;
+                if (exc_path.string()[0] == '/') {
+                    filesystem::path rel_path = repo_path / exc_path;
+                    if (path.string().starts_with(rel_path.string())) {
                         excluded = true;
                         break;
                     }
-                } else if (path.string().find(exc_path) != string::npos) {
+                } else if (path.string().find(exc_path.string()) != string::npos) {
                     excluded = true;
                     break;
                 }
@@ -608,7 +657,7 @@ vector<Commit> create_loc_history(
 
             // Update Progress
 
-            const long time_now = Definitions::get_time_ms();
+            const long time_now = get_time_ms();
             if (on_progress != nullptr && time_now - last_update > UPDATE_DELAY) {
                 double progress_dbl = double(++commits_processed) / total_commits;
                 if (cloning) progress_dbl = OBJECTS_PCT + DELTAS_PCT + COMMITS_PCT * progress_dbl;
@@ -651,9 +700,10 @@ vector<Commit> create_loc_history(
 
         string cache_str =
             to_string(RESULTS_FORMAT_VERSION) + "\n" + to_string(excluded_paths.size()) + "\n";
-        for (string &path : excluded_paths) {
-            replace(path.begin(), path.end(), '\n', 'n');
-            cache_str += path + "\n";
+        for (const filesystem::path &path : excluded_paths) {
+            string path_str = path.string();
+            replace(path_str.begin(), path_str.end(), '\n', 'n');
+            cache_str += path_str + "\n";
         }
 
         // Commits
@@ -680,15 +730,19 @@ vector<Commit> create_loc_history(
 
         // Write to Cache File
 
-        if (!filesystem::exists(cache_dir)) {
-            filesystem::create_directory(cache_dir);
-        }
-        ofstream file(cache_path);
+        if (!filesystem::exists(results_cache_dir))
+            filesystem::create_directory(results_cache_dir);
+        ofstream file(results_cache_path);
         if (!file.is_open()) {
-            cerr << "Error opening file " << cache_path << "." << endl;
+            cerr << "Error opening file " << results_cache_path << "." << endl;
             return commits;
         }
         file << cache_str;
+
+        // Remove Lock File
+
+        if (cloning && filesystem::exists(lock_path))
+            filesystem::remove(lock_path);
 
     }
 
