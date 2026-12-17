@@ -16,12 +16,6 @@
 
 // Classes
 
-// Section Enum
-
-enum class Section {
-    SETUP, OBJECTS, DELTAS, COMMITS, CACHE
-};
-
 // Language
 
 class Language {
@@ -99,8 +93,7 @@ std::vector<Commit> create_loc_history(
     std::string git_repo_path, std::vector<std::filesystem::path> excluded_paths,
     const bool cloning, const std::string branch,
     const std::filesystem::path cache_path, const bool cache_results, const bool cache_repo,
-    std::function<void(int)> on_progress,
-    std::function<void(std::string)> on_section_change,
+    std::function<void(int)> on_progress, std::function<void(std::string)> on_section_change,
     const long start
 );
 

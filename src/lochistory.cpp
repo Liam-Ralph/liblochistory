@@ -26,6 +26,12 @@ using namespace std;
 #define DELTAS_PCT 0.05
 #define COMMITS_PCT 0.85
 
+#define SETUP_STR "Setup..."
+#define OBJECTS_STR "Cloning: Receiving Objects..."
+#define DELTAS_STR "Cloning: Resolving Deltas..."
+#define COMMITS_STR "Processing Commits..."
+#define CACHE_STR "Caching results..."
+
 #define RESULTS_FORMAT_VERSION 1
 // Incremented when a breaking change is made to the format used in results caching
 
@@ -100,9 +106,11 @@ void throw_git_error(string function_name, int error) {
  * to prevent redundancy, since this is usually checked by the caller anyway.
  * @param branch The branch to checkout. An empty string will checkout the
  * default branch.
+ * @param cache_path The path to the cache directory.
  * @param cache_results Whether to cache the produced results. Does not impact
  * the functions attempting to read existing cache files during history
  * creation.
+ * @param cache_repo Whether to cache the cloned repository.
  * @param on_progress A function to call when progress is made. This function
  * must accept an int, the current progress 0-100.
  * @param on_section_change A function to call when the current section changes.
@@ -112,10 +120,10 @@ void throw_git_error(string function_name, int error) {
  * @return An std::vector of Commits, in reverse chronological order.
  */
 vector<Commit> create_loc_history(
-    string git_repo_path, vector<string> excluded_paths,
-    const bool cloning, const string branch, const bool cache_results,
-    function<void(int)> on_progress,
-    function<void(string)> on_section_change,
+    string git_repo_path, vector<filesystem::path> excluded_paths,
+    const bool cloning, const string branch,
+    const filesystem::path cache_path, const bool cache_results, const bool cache_repo,
+    function<void(int)> on_progress, function<void(string)> on_section_change,
     const long start
 ) {
 
