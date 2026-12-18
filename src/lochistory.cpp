@@ -678,9 +678,6 @@ vector<Commit> create_loc_history(
     git_repository_free(repo);
     git_libgit2_shutdown();
 
-    if (cloning)
-        filesystem::remove_all(repo_path);
-
     // Cache Results
 
     if (cache_results) {
@@ -741,12 +738,12 @@ vector<Commit> create_loc_history(
         }
         file << cache_str;
 
-        // Remove Lock File
-
-        if (cloning && filesystem::exists(lock_path))
-            filesystem::remove(lock_path);
-
     }
+
+    // Remove Lock File
+
+    if (cloning && filesystem::exists(lock_path))
+        filesystem::remove(lock_path);
 
     return commits;
 
