@@ -1,3 +1,16 @@
+/*
+Copyright (C) 2026 Liam Ralph
+https://github.com/liam-ralph
+
+This program, including this file, is licensed under the
+MIT/Expat License. See LICENSE or this project's source
+for more information.
+Project Source: https://github.com/liam-ralph/liblochistory
+
+liblochistory - A library for calculating a repository's lines of code using
+libgit2.
+*/
+
 #pragma once
 #ifndef LOC_HISTORY_HPP
 #define LOC_HISTORY_HPP
