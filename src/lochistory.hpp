@@ -22,7 +22,7 @@ libgit2.
 #include <ctime>
 #include <filesystem>
 #include <functional>
-#include <map>
+#include <unordered_map>
 #include <string>
 #include <vector>
 
@@ -39,6 +39,11 @@ class Language {
             std::string name, std::vector<std::string> ext,
             std::string short_comment = "//", std::array<std::string, 2> long_comment = {"/*", "*/"}
         ) : name(name), ext(ext), short_comment(short_comment), long_comment(long_comment) {}
+
+        Language(const Language &other) : 
+            name(other.name), ext(other.ext),
+            short_comment(other.short_comment), long_comment(other.long_comment) {};
+            // Needed to make an unordered_map
 
         std::string name; // e.g. "Python"
         std::vector<std::string> ext; // e.g. "py"
@@ -93,7 +98,7 @@ class Commit {
         std::string oid; // SHA1 sum, 40 characters
         std::time_t date;
         size_t lines;
-        std::map<Language, size_t> language_map; // Lines of code for each language
+        std::unordered_map<Language, size_t> language_map; // Lines of code for each language
 
 };
 
