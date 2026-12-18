@@ -1,8 +1,8 @@
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(OPENSSL REQUIRED openssl)
 
-find_path(GIT2_INCLUDE_PATH NAMES git2.h HINTS "${CMAKE_SOURCE_DIR}/libgit2-1.9.7/build/include")
-find_library(GIT2_LIBRARY NAMES libgit2.a git2 HINTS "${CMAKE_SOURCE_DIR}/libgit2-1.9.7/build")
+find_path(GIT2_INCLUDE_PATH NAMES git2.h HINTS "${CMAKE_SOURCE_DIR}/libgit2/build/include")
+find_library(GIT2_LIBRARY NAMES libgit2.a git2 HINTS "${CMAKE_SOURCE_DIR}/libgit2/build")
 
 include(FindPackageHandleStandardArgs)
 find_package_handle_standard_args(git2 REQUIRED_VARS GIT2_LIBRARY GIT2_INCLUDE_PATH)
