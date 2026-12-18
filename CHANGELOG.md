@@ -1,6 +1,7 @@
 ## Version 1.0.1 (December 2026)
 
- - Switch to unordered map for language map.
+ - Switched to unordered map for language map.
+ - Added removal of lock file before throwing error.
 
 ## Version 1.0.0 (December 2026)
 
