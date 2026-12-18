@@ -167,9 +167,11 @@ vector<Commit> create_loc_history(
 
             string cache_file = git_repo_path.substr(git_repo_path.find('/') + 2);
             replace(cache_file.begin(), cache_file.end(), '/', '_');
-            repo_path =
-                cache_path / "cloned-repositories" / filesystem::path(cache_file);
-            lock_path = repo_path / ".lock";
+            const filesystem::path cached_repos_dir = cache_path / "cloned-repositories";
+            if (!filesystem::exists(cached_repos_dir))
+                filesystem::create_directories(cached_repos_dir);
+            repo_path = cached_repos_dir / filesystem::path(cache_file);
+            lock_path = cached_repos_dir / filesystem::path(cache_file + ".lock");
 
             if (filesystem::exists(lock_path))
                 throw runtime_error("Repository " + repo_name + " already open.");
