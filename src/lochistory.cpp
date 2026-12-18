@@ -59,6 +59,10 @@ const array<Language, 12> languages = {
 
 // Language Operators
 
+size_t hash<Language>::operator()(const Language &language) const noexcept {
+    return hash<string>{}(language.name);
+}
+
 bool operator==(const Language &a, const Language &b) {
     return a.name.compare(b.name) == 0;
 }

@@ -52,6 +52,11 @@ class Language {
 
 };
 
+template<>
+struct std::hash<Language> {
+    std::size_t operator()(const Language &language) const noexcept;
+};
+
 bool operator==(const Language &a, const Language &b);
 bool operator<(const Language &a, const Language &b); // Needed to make a map
 
