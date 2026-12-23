@@ -1,3 +1,7 @@
+## Version 1.1.0 (December 2026)
+
+ - Added language colors.
+
 ## Version 1.0.1 (December 2026)
 
  - Switched to unordered map for language map.

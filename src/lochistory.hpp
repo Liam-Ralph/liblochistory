@@ -36,17 +36,20 @@ class Language {
     public:
 
         Language(
-            std::string name, std::vector<std::string> ext,
+            std::string name, std::vector<std::string> ext, std::string color,
             std::string short_comment = "//", std::array<std::string, 2> long_comment = {"/*", "*/"}
-        ) : name(name), ext(ext), short_comment(short_comment), long_comment(long_comment) {}
+        ) : 
+            name(name), ext(ext), color(color),
+            short_comment(short_comment), long_comment(long_comment) {}
 
         Language(const Language &other) : 
-            name(other.name), ext(other.ext),
+            name(other.name), ext(other.ext), color(other.color),
             short_comment(other.short_comment), long_comment(other.long_comment) {};
             // Needed to make an unordered_map
 
         std::string name; // e.g. "Python"
-        std::vector<std::string> ext; // e.g. "py"
+        std::vector<std::string> ext; // e.g. {"py"}
+        std::string color;
         std::string short_comment; // e.g. "//"
         std::array<std::string, 2> long_comment; // e.g. {"/*", "*/"}
 

@@ -40,18 +40,18 @@ using namespace std;
 
 // Language Variables
 
-const Language python = Language("Python", {"py"}, "#", {"\"\"\"", "\"\"\""});
-const Language java = Language("Java", {"java"});
-const Language html = Language("HTML", {"html"}, "", {"<!--", "-->"});
-const Language css = Language("CSS", {"css"}, "", {"/*", "*/"});
-const Language javascript = Language("JavaScript", {"js"});
-const Language typescript = Language("TypeScript", {"ts"});
-const Language c = Language("C", {"c", "h"});
-const Language cpp = Language("C++", {"cpp", "hpp"});
-const Language c_sharp = Language("C#", {"cs"});
-const Language go = Language("Go", {"go"});
-const Language rust = Language("Rust", {"rs"});
-const Language shell = Language("Shell", {"sh", "bash"}, "#", {"", ""});
+const Language python = Language("Python", {"py"}, "#0000AA", "#", {"\"\"\"", "\"\"\""});
+const Language java = Language("Java", {"java"}, "#AA0000");
+const Language html = Language("HTML", {"html"}, "#DD4000", "", {"<!--", "-->"});
+const Language css = Language("CSS", {"css"}, "#600090", {"/*", "*/"});
+const Language javascript = Language("JavaScript", {"js"}, "#DDAA00");
+const Language typescript = Language("TypeScript", {"ts"}, "#4040FF");
+const Language c = Language("C", {"c", "h"}, "#5050A0");
+const Language cpp = Language("C++", {"cpp", "hpp"}, "#202040");
+const Language c_sharp = Language("C#", {"cs"}, "#080820");
+const Language go = Language("Go", {"go"}, "#8080FF");
+const Language rust = Language("Rust", {"rs"}, "#FF8000");
+const Language shell = Language("Shell", {"sh", "bash"}, "#808080", {"", ""});
 const array<Language, 12> languages = {
     python, java, html, css, javascript, typescript, c, cpp, c_sharp, go, rust, shell
 };
