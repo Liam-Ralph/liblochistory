@@ -686,6 +686,12 @@ LoCHistory create_loc_history(
 
     // Close git2
 
+    // Move Back to Head
+
+    error = git_checkout_head(repo, nullptr);
+    if (error != 0)
+        throw_git_error("git_checkout_head close", error, lock_path);
+
     git_revwalk_free(repo_walker);
     git_repository_free(repo);
     git_libgit2_shutdown();
