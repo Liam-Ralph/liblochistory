@@ -2,7 +2,6 @@
 
  - Added repository languages to return value.
  - Added language colors.
- - Added head checkout before exit.
 
 ## Version 1.0.1 (December 2026)
 
