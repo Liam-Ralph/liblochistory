@@ -110,7 +110,7 @@ class Commit {
 
 // Functions
 
-void throw_git_error(std::string function_name, int error);
+void throw_git_error(std::string function_name, int error, filesystem::path &lock_path);
 
 std::vector<Commit> create_loc_history(
     std::string git_repo_path, std::vector<std::filesystem::path> excluded_paths,
