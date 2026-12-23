@@ -396,6 +396,15 @@ LoCHistory create_loc_history(
                     commit.language_map[*language] = strtoul(lines_str.c_str(), nullptr, 10);
                 }
 
+                // Erase Extra Language Map Keys
+
+                for (const Language &lang : languages) {
+                    if (commit.language_map[lang] == 0)
+                        commit.language_map.erase(lang);
+                    else if (find(project_languages.begin(), project_languages.end(), lang) == project_languages.end())
+                        project_languages.push_back(lang);
+                }
+
                 cache_commits.push_back(commit);
 
                 // Close Cache File
@@ -656,8 +665,8 @@ LoCHistory create_loc_history(
                 for (const Language &lang : languages) {
                     if (commit.language_map[lang] == 0)
                         commit.language_map.erase(lang);
-                    else
-                        project_languages.push_back(ref(lang));
+                    else if (find(project_languages.begin(), project_languages.end(), lang) == project_languages.end())
+                        project_languages.push_back(lang);
                 }
 
             }
