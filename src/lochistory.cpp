@@ -136,7 +136,7 @@ void throw_git_error(string function_name, int error, filesystem::path &lock_pat
  * value will be set right before this function is called.
  * @return An std::vector of Commits, in reverse chronological order.
  */
-vector<Commit> create_loc_history(
+LoCHistory create_loc_history(
     string git_repo_path, vector<filesystem::path> excluded_paths,
     const bool cloning, const string branch,
     const filesystem::path cache_path, const bool cache_results, const bool cache_repo,
@@ -149,6 +149,7 @@ vector<Commit> create_loc_history(
     if (on_section_change != nullptr) on_section_change(SETUP_STR);
 
     vector<Commit> commits = {};
+    vector<reference_wrapper<const Language>> project_languages = {};
 
     // Repository Setup
 
@@ -394,11 +395,6 @@ vector<Commit> create_loc_history(
                     getline(cache_file, lines_str);
                     commit.language_map[*language] = strtoul(lines_str.c_str(), nullptr, 10);
                 }
-
-                // Erase Extra Language Map Keys
-
-                for (const Language &lang : languages)
-                    if (commit.language_map[lang] == 0) commit.language_map.erase(lang);
 
                 cache_commits.push_back(commit);
 
@@ -657,8 +653,12 @@ vector<Commit> create_loc_history(
 
                 // Erase Extra Language Map Keys
 
-                for (const Language &lang : languages)
-                    if (commit.language_map[lang] == 0) commit.language_map.erase(lang);
+                for (const Language &lang : languages) {
+                    if (commit.language_map[lang] == 0)
+                        commit.language_map.erase(lang);
+                    else
+                        project_languages.push_back(ref(lang));
+                }
 
             }
 
@@ -746,7 +746,7 @@ vector<Commit> create_loc_history(
         ofstream file(results_cache_path);
         if (!file.is_open()) {
             cerr << "Error opening file " << results_cache_path << "." << endl;
-            return commits;
+            return LoCHistory(commits, project_languages);
         }
         file << cache_str;
 
@@ -757,6 +757,6 @@ vector<Commit> create_loc_history(
     if (filesystem::exists(lock_path))
         filesystem::remove(lock_path);
 
-    return commits;
+    return LoCHistory(commits, project_languages);
 
 }

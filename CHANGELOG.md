@@ -1,5 +1,6 @@
 ## Version 1.1.0 (December 2026)
 
+ - Added repository languages to return value.
  - Added language colors.
 
 ## Version 1.0.1 (December 2026)

@@ -110,12 +110,32 @@ class Commit {
 
 };
 
+// LoCHistory
+
+class LoCHistory {
+
+    public:
+
+        // Constructor
+
+        LoCHistory(
+            std::vector<Commit> commits,
+            std::vector<std::reference_wrapper<const Language>> project_languages
+        ) : commits(commits), project_languages(project_languages) {}
+
+        // Variables
+
+        std::vector<Commit> commits;
+        std::vector<std::reference_wrapper<const Language>> project_languages;
+
+};
+
 
 // Functions
 
 void throw_git_error(std::string function_name, int error, std::filesystem::path &lock_path);
 
-std::vector<Commit> create_loc_history(
+LoCHistory create_loc_history(
     std::string git_repo_path, std::vector<std::filesystem::path> excluded_paths,
     const bool cloning, const std::string branch,
     const std::filesystem::path cache_path, const bool cache_results, const bool cache_repo,
