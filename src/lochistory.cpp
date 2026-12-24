@@ -51,7 +51,7 @@ const Language cpp = Language("C++", {"cpp", "hpp"}, "#202040");
 const Language c_sharp = Language("C#", {"cs"}, "#080820");
 const Language go = Language("Go", {"go"}, "#8080FF");
 const Language rust = Language("Rust", {"rs"}, "#FF8000");
-const Language shell = Language("Shell", {"sh", "bash"}, "#808080", {"", ""});
+const Language shell = Language("Shell", {"sh", "bash"}, "#808080", "#", {"", ""});
 const array<Language, 12> languages = {
     python, java, html, css, javascript, typescript, c, cpp, c_sharp, go, rust, shell
 };
