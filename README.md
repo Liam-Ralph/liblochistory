@@ -14,3 +14,5 @@ A library for calculating a repository's lines of code using libgit2.
 ## Building
 
 Requires libgit2, which can be built using `build-libgit2.sh`.
+
+Also requires pkgconf, libssl, and zlib.

@@ -60,6 +60,11 @@ struct std::hash<Language> {
     std::size_t operator()(const Language &language) const noexcept;
 };
 
+template<>
+struct std::hash<std::reference_wrapper<const Language>> {
+    std::size_t operator()(const Language &language) const noexcept;
+};
+
 bool operator==(const Language &a, const Language &b);
 bool operator<(const Language &a, const Language &b); // Needed to make a map
 
@@ -75,7 +80,7 @@ extern const Language c_sharp;
 extern const Language go;
 extern const Language rust;
 extern const Language shell;
-extern const std::array<Language, 12> languages;
+extern const std::array<std::reference_wrapper<const Language>, 12> languages;
 
 // File
 
@@ -106,7 +111,8 @@ class Commit {
         std::string oid; // SHA1 sum, 40 characters
         std::time_t date;
         size_t lines;
-        std::unordered_map<Language, size_t> language_map; // Lines of code for each language
+        std::unordered_map<std::reference_wrapper<const Language>, size_t> language_map;
+        // Lines of code for each language
 
 };
 
@@ -133,14 +139,15 @@ class LoCHistory {
 
 // Functions
 
-void throw_git_error(std::string function_name, int error, std::filesystem::path &lock_path);
+void throw_git_error(
+    const std::string &function_name, int error, const std::filesystem::path &lock_path
+);
 
 LoCHistory create_loc_history(
-    std::string git_repo_path, std::vector<std::filesystem::path> excluded_paths,
-    const bool cloning, const std::string branch,
-    const std::filesystem::path cache_path, const bool cache_results, const bool cache_repo,
-    std::function<void(int)> on_progress, std::function<void(std::string)> on_section_change,
-    const long start
+    const std::string &git_repo_path, std::vector<std::filesystem::path> &excluded_paths,
+    const bool cloning, const std::string &branch,
+    const std::filesystem::path &cache_path, const bool cache_results, const bool cache_repo,
+    const std::function<void(int)> on_progress, const std::function<void(std::string)> on_section_change
 );
 
 

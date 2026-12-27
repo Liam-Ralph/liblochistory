@@ -32,7 +32,7 @@ using namespace std;
 #define COMMITS_STR "Processing Commits..."
 #define CACHE_STR "Caching results..."
 
-#define RESULTS_FORMAT_VERSION 1
+#define RESULTS_FORMAT_VERSION 2
 // Incremented when a breaking change is made to the format used in results caching
 
 #define UPDATE_DELAY 100 // Delay to update progress in milliseconds
@@ -46,13 +46,13 @@ const Language html = Language("HTML", {"html"}, "#DD4000", "", {"<!--", "-->"})
 const Language css = Language("CSS", {"css"}, "#600090", {"/*", "*/"});
 const Language javascript = Language("JavaScript", {"js"}, "#DDAA00");
 const Language typescript = Language("TypeScript", {"ts"}, "#4040FF");
-const Language c = Language("C", {"c", "h"}, "#5050A0");
+const Language c = Language("C", {"c"}, "#5050A0");
 const Language cpp = Language("C++", {"cpp", "hpp"}, "#202040");
 const Language c_sharp = Language("C#", {"cs"}, "#080820");
 const Language go = Language("Go", {"go"}, "#8080FF");
 const Language rust = Language("Rust", {"rs"}, "#FF8000");
 const Language shell = Language("Shell", {"sh", "bash"}, "#808080", "#", {"", ""});
-const array<Language, 12> languages = {
+const array<reference_wrapper<const Language>, 12> languages = {
     python, java, html, css, javascript, typescript, c, cpp, c_sharp, go, rust, shell
 };
 
@@ -60,6 +60,10 @@ const array<Language, 12> languages = {
 // Language Operators
 
 size_t hash<Language>::operator()(const Language &language) const noexcept {
+    return hash<string>{}(language.name);
+}
+
+size_t hash<reference_wrapper<const Language>>::operator()(const Language &language) const noexcept {
     return hash<string>{}(language.name);
 }
 
@@ -95,7 +99,7 @@ long get_time_ms() {
  * description.
  * @param error The error number returned by the failed function.
  */
-void throw_git_error(string function_name, int error, filesystem::path &lock_path) {
+void throw_git_error(const string &function_name, int error, const filesystem::path &lock_path) {
     const git_error *e = git_error_last();
     if (filesystem::exists(lock_path))
         filesystem::remove(lock_path);
@@ -132,19 +136,17 @@ void throw_git_error(string function_name, int error, filesystem::path &lock_pat
  * must accept an int, the current progress 0-100.
  * @param on_section_change A function to call when the current section changes.
  * Must accept a string representing the new section.
- * @param start Milliseconds since epoch in the calling program. Usually this
- * value will be set right before this function is called.
  * @return An std::vector of Commits, in reverse chronological order.
  */
 LoCHistory create_loc_history(
-    string git_repo_path, vector<filesystem::path> excluded_paths,
-    const bool cloning, const string branch,
-    const filesystem::path cache_path, const bool cache_results, const bool cache_repo,
-    function<void(int)> on_progress, function<void(string)> on_section_change,
-    const long start
+    const string &git_repo_path, vector<filesystem::path> &excluded_paths,
+    const bool cloning, const string &branch,
+    const filesystem::path &cache_path, const bool cache_results, const bool cache_repo,
+    const function<void(int)> on_progress, const function<void(string)> on_section_change
 ) {
 
-    long last_update = start; // Milliseconds since progress last updated
+    long last_update = 0; // Milliseconds since progress last updated
+    // 0 will be wrong, but this will only affect the first update
 
     if (on_section_change != nullptr) on_section_change(SETUP_STR);
 
@@ -217,29 +219,29 @@ LoCHistory create_loc_history(
                 class Captures {
                     public:
                         Captures(
-                            function<void(int)> on_progress,
-                            function<void(string)> on_section_change,
-                            const long start, long &last_update_ptr
+                            const function<void(int)> &on_progress,
+                            const function<void(string)> &on_section_change,
+                            long &last_update_ptr
                         ) : on_progress(on_progress), on_section_change(on_section_change),
-                            start(start), last_update_ptr(last_update_ptr) {}
+                            last_update_ptr(last_update_ptr) {}
 
-                        function<void(int)> on_progress;
-                        function<void(string)> on_section_change;
-                        const long start;
+                        const function<void(int)> &on_progress;
+                        const function<void(string)> &on_section_change;
                         long &last_update_ptr;
                 };
-                Captures captures = Captures(on_progress, on_section_change, start, last_update);
+                Captures captures = Captures(on_progress, on_section_change, last_update);
 
                 // Progress Callback Function
 
-                auto progress_callback = [](const git_transfer_progress *stats, void *payload) -> int {
+                auto progress_callback =
+                    [](const git_transfer_progress *stats, void *payload) -> int {
 
                     // Unpack Payload
 
-                    static Captures captures = *static_cast<Captures *>(payload);
-                    static function<void(int)> on_progress = captures.on_progress;
-                    static function<void(string)> on_section_change = captures.on_section_change;
-                    static long start = captures.start;
+                    static Captures &captures = *static_cast<Captures *>(payload);
+                    static const function<void(int)> &on_progress = captures.on_progress;
+                    static const function<void(string)> &on_section_change =
+                        captures.on_section_change;
                     static long &last_update_ptr = captures.last_update_ptr;
 
                     // Section Change Notification Tracking
@@ -316,6 +318,20 @@ LoCHistory create_loc_history(
 
     }
 
+    // Modify Relative Excluded Paths
+
+    for (
+        vector<filesystem::path>::iterator it = excluded_paths.begin();
+        it != excluded_paths.end(); it++
+    ) {
+        const filesystem::path &exc_path = *it;
+        const string &exc_path_str = exc_path.string();
+        if (exc_path_str.size() == 0)
+            it = excluded_paths.erase(it);
+        else if (exc_path_str[0] == '/')
+            *it = repo_path / exc_path;
+    }
+
     // Search Results Cache
 
     /*
@@ -390,10 +406,10 @@ LoCHistory create_loc_history(
                 for (size_t i = 0; i < strtoul(num_langs_str.c_str(), nullptr, 10); i++) {
                     string language_index_str;
                     getline(cache_file, language_index_str);
-                    const Language *language = &(languages[stoi(language_index_str)]);
                     string lines_str;
                     getline(cache_file, lines_str);
-                    commit.language_map[*language] = strtoul(lines_str.c_str(), nullptr, 10);
+                    commit.language_map[languages[stoi(language_index_str)]] =
+                        strtoul(lines_str.c_str(), nullptr, 10);
                 }
 
                 // Erase Extra Language Map Keys
@@ -401,7 +417,10 @@ LoCHistory create_loc_history(
                 for (const Language &lang : languages) {
                     if (commit.language_map[lang] == 0)
                         commit.language_map.erase(lang);
-                    else if (find(project_languages.begin(), project_languages.end(), lang) == project_languages.end())
+                    else if (
+                        find(project_languages.begin(), project_languages.end(), lang) ==
+                        project_languages.end()
+                    )
                         project_languages.push_back(lang);
                 }
 
@@ -452,10 +471,22 @@ LoCHistory create_loc_history(
     vector<File> files = {}; // Used in file caching
     vector<File> prev_files = {}; // Used in file caching
 
+    // Helper Function
+
+    auto stripped_starts_with = [](string s, const string &target) {
+        size_t to_erase = 0;
+        while (s[to_erase] == ' ' || s[to_erase] == '\t') to_erase++;
+        s.erase(0, to_erase);
+        return s.starts_with(target);
+    };
+
     // File Processing Function
 
     function<void(const filesystem::path&, Commit&)> process_files_recursive =
-    [&process_files_recursive, &excluded_paths, &repo_path, &files, &prev_files]
+    [
+        &process_files_recursive, &excluded_paths, &files, &prev_files,
+        &stripped_starts_with
+    ]
     (const filesystem::path &base_path, Commit &commit) {
 
         for (const filesystem::directory_entry &entry : filesystem::directory_iterator(base_path)) {
@@ -466,14 +497,7 @@ LoCHistory create_loc_history(
 
             bool excluded = false;
             for (const filesystem::path &exc_path : excluded_paths) {
-                if (exc_path.string().size() == 0) continue;
-                if (exc_path.string()[0] == '/') {
-                    filesystem::path rel_path = repo_path / exc_path;
-                    if (path.string().starts_with(rel_path.string())) {
-                        excluded = true;
-                        break;
-                    }
-                } else if (path.string().find(exc_path.string()) != string::npos) {
+                if (path.string().find(exc_path.string()) != string::npos) {
                     excluded = true;
                     break;
                 }
@@ -489,126 +513,164 @@ LoCHistory create_loc_history(
                 string ext = path.extension().string();
                 if (ext.length() > 0 && ext[0] == '.') ext = ext.substr(1);
 
-                for (const Language &lang : languages) {
-                    if (find(lang.ext.begin(), lang.ext.end(), ext) != lang.ext.end()) {
+                // Get File Language
 
-                        // Create File
+                const Language *lang_ptr = nullptr;
+                string contents_saved = "";
+                if (ext.compare("h") == 0) {
 
-                        File file = File(path);
+                    // Read File Contents
 
-                        // Read File Contents
+                    ifstream f(filesystem::absolute(path));
+                    if (!f.is_open()) break;
+                    contents_saved = string(
+                        (istreambuf_iterator<char>(f)), istreambuf_iterator<char>()
+                    );
 
+                    // Check Includes
+
+                    istringstream stream(contents_saved);
+                    string line;
+                    while (getline(stream, line)) {
+                        if (stripped_starts_with(line, "#include <") && !line.ends_with(".h>")) {
+                            lang_ptr = &cpp;
+                            break;
+                        }
+                    }
+                    if (lang_ptr == nullptr)
+                        lang_ptr = &c;
+
+                } else {
+                    for (const Language &lang : languages) {
+                        if (find(lang.ext.begin(), lang.ext.end(), ext) != lang.ext.end()) {
+                            lang_ptr = &lang;
+                            break;
+                        }
+                    }
+                }
+
+                // Process File Contents
+
+                if (lang_ptr != nullptr) {
+
+                    const Language &lang = *lang_ptr;
+
+                    // Create File
+
+                    File file = File(path);
+
+                    // Read File Contents
+
+                    string contents;
+                    if (contents_saved.empty()) {
                         ifstream f(filesystem::absolute(path));
                         if (!f.is_open()) break;
-                        string contents(
+                        contents = string(
                             (istreambuf_iterator<char>(f)), istreambuf_iterator<char>()
                         );
+                    } else {
+                        contents = contents_saved;
+                    }
 
-                        file.contents = contents;
+                    file.contents = contents;
 
-                        // Search for File in Previous Commit
+                    // Search for File in Previous Commit
 
-                        if (prev_files.size() != 0) {
-                            bool found = false;
-                            for (File prev_file : prev_files) {
-                                if (
-                                    prev_file.contents.size() > 0 && // 0 means prev_file from cache
-                                    prev_file.path.compare(file.path) == 0 &&
-                                    prev_file.contents.compare(file.contents) == 0
-                                ) {
-                                    file.lines = prev_file.lines;
-                                    commit.lines += file.lines;
-                                    commit.language_map[lang] += file.lines;
-                                    files.push_back(file);
-                                    found = true;
+                    if (prev_files.size() != 0) {
+                        bool found = false;
+                        for (const File &prev_file : prev_files) {
+                            if (
+                                prev_file.contents.size() > 0 && // 0 means prev_file from cache
+                                prev_file.path.compare(file.path) == 0 &&
+                                prev_file.contents.compare(file.contents) == 0
+                            ) {
+                                file.lines = prev_file.lines;
+                                commit.lines += file.lines;
+                                commit.language_map[lang] += file.lines;
+                                files.push_back(file);
+                                found = true;
+                                break;
+                            }
+                        }
+                        if (found) break;
+                    }
+
+                    // Remove Newlines
+
+                    auto replace_str = [&contents](const string &old_str, const string &new_str) {
+                        size_t pos = contents.find(old_str);
+                        while (pos != string::npos) {
+                            contents.replace(pos, old_str.length(), new_str);
+                            pos = contents.find(old_str);
+                        }
+                    };
+
+                    replace_str("\r", "\n");
+                    replace_str("\n\n", "\n");
+
+                    // Remove Single-Line Comments and Empty Lines
+
+                    if (!lang.short_comment.empty()) {
+                        string new_contents = "";
+                        istringstream stream(contents);
+                        string line;
+                        while (getline(stream, line)) {
+                            if (stripped_starts_with(line, lang.short_comment))
+                                continue;
+                            for (const char &c : line) {
+                                if (c != ' ' && c != '\t') {
+                                    new_contents += line + "\n";
                                     break;
                                 }
                             }
-                            if (found) break;
                         }
+                        contents = new_contents;
+                    }
 
-                        // Remove Indents and Newlines
+                    // Remove Multi-Line Comments
 
-                        auto replace_str = [&contents](string old_str, string new_str) {
-                            size_t pos = contents.find(old_str);
-                            while (pos != string::npos) {
-                                contents.replace(pos, old_str.length(), new_str);
-                                pos = contents.find(old_str);
-                            }
-                        };
-
-                        replace_str("    ", "");
-                        replace_str("\r", "\n");
-                        replace_str("\n\n", "\n");
-
-                        // Remove Single-Line Comments
-
-                        if (!lang.short_comment.empty()) {
-                            string new_contents = "";
-                            istringstream stream(contents);
-                            string line;
-                            while (getline(stream, line)) {
-                                if (
-                                    line.substr(0, lang.short_comment.length())
-                                    .compare(lang.short_comment) == 0
-                                ) {
-                                    continue;
-                                }
-                                for (const char &c : line) {
-                                    if (c != ' ') {
-                                        new_contents += line + "\n";
-                                        break;
-                                    }
-                                }
-                            }
-                            contents = new_contents;
-                        }
-
-                        // Remove Multi-Line Comments
-
-                        if (!lang.long_comment[0].empty()) {
-                            size_t pos_start = contents.find(lang.long_comment[0]);
-                            size_t pos_end = contents.find(
+                    if (!lang.long_comment[0].empty()) {
+                        size_t pos_start = contents.find(lang.long_comment[0]);
+                        size_t pos_end = contents.find(
+                            lang.long_comment[1], pos_start + lang.long_comment[0].length()
+                        );
+                        while (pos_start != string::npos && pos_end != string::npos) {
+                            contents = contents.substr(0, pos_start) +
+                                contents.substr(pos_end + lang.long_comment[1].length());
+                            pos_start = contents.find(lang.long_comment[0]);
+                            pos_end = contents.find(
                                 lang.long_comment[1], pos_start + lang.long_comment[0].length()
                             );
-                            while (pos_start != string::npos && pos_end != string::npos) {
-                                contents = contents.substr(0, pos_start) +
-                                    contents.substr(pos_end + lang.long_comment[1].length());
-                                pos_start = contents.find(lang.long_comment[0]);
-                                pos_end = contents.find(
-                                    lang.long_comment[1], pos_start + lang.long_comment[0].length()
-                                );
-                            }
                         }
-
-                        // Finish Cleaning File
-
-                        replace_str("\n\n", "\n");
-
-                        while (contents.length() != 0 && contents[0] == '\n') {
-                            contents = contents.substr(1);
-                        }
-                        while (contents.length() != 0 && contents[contents.length() - 1] == '\n') {
-                            contents = contents.substr(0, contents.length() - 1);
-                        }
-
-                        // Calculate File Lines
-
-                        size_t lines = 1;
-                        for (const char &c : contents) {
-                            if (c == '\n') lines++;
-                        }
-                        file.lines = lines;
-                        commit.lines += lines;
-                        commit.language_map[lang] += lines;
-
-                        // Add File to Commit
-
-                        files.push_back(file);
-
-                        break;
-
                     }
+
+                    // Remove Empty Lines Again
+
+                    replace_str(" \n", "\n");
+                    replace_str("\t\n", "\n");
+
+                    // Finish Cleaning File
+
+                    replace_str("\n\n", "\n");
+
+                    while (contents.length() != 0 && contents[0] == '\n')
+                        contents = contents.substr(1);
+                    while (contents.length() != 0 && contents[contents.length() - 1] == '\n')
+                        contents = contents.substr(0, contents.length() - 1);
+
+                    // Calculate File Lines
+
+                    size_t lines = 1;
+                    for (const char &c : contents)
+                        if (c == '\n') lines++;
+                    file.lines = lines;
+                    commit.lines += lines;
+                    commit.language_map[lang] += lines;
+
+                    // Add File to Commit
+
+                    files.push_back(file);
+
                 }
 
             } else if (filesystem::is_directory(path) && path.extension().string() != ".git") {
@@ -634,7 +696,8 @@ LoCHistory create_loc_history(
             bool found_commit = false;
             for (const Commit &cache_commit : cache_commits) {
                 if (commit.oid.compare(cache_commit.oid) == 0 && commit.date == cache_commit.date) {
-                    commit = cache_commit;
+                    commit.lines = cache_commit.lines;
+                    commit.language_map = cache_commit.language_map;
                     found_commit = true;
                     break;
                 }
@@ -665,7 +728,10 @@ LoCHistory create_loc_history(
                 for (const Language &lang : languages) {
                     if (commit.language_map[lang] == 0)
                         commit.language_map.erase(lang);
-                    else if (find(project_languages.begin(), project_languages.end(), lang) == project_languages.end())
+                    else if (
+                        find(project_languages.begin(), project_languages.end(), lang) ==
+                        project_languages.end()
+                    )
                         project_languages.push_back(lang);
                 }
 
