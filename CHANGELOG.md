@@ -5,6 +5,7 @@
  - Replaced unnecessary duplication with references.
  - Improved handling of .h header files.
  - Improved handling of leading whitespace.
+ - Improved performance.
 
 ## Version 1.0.1 (December 2026)
 

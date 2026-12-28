@@ -38,7 +38,7 @@ class Language {
         Language(
             std::string name, std::vector<std::string> ext, std::string color,
             std::string short_comment = "//", std::array<std::string, 2> long_comment = {"/*", "*/"}
-        ) : 
+        ) :
             name(name), ext(ext), color(color),
             short_comment(short_comment), long_comment(long_comment) {}
 

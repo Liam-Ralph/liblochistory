@@ -1,6 +1,7 @@
 /build
 /cache
 test
+temp*.txt
 
 /libgit2
 /v*.tar.gz

@@ -592,39 +592,7 @@ LoCHistory create_loc_history(
                                 break;
                             }
                         }
-                        if (found) break;
-                    }
-
-                    // Remove Newlines
-
-                    auto replace_str = [&contents](const string &old_str, const string &new_str) {
-                        size_t pos = contents.find(old_str);
-                        while (pos != string::npos) {
-                            contents.replace(pos, old_str.length(), new_str);
-                            pos = contents.find(old_str);
-                        }
-                    };
-
-                    replace_str("\r", "\n");
-                    replace_str("\n\n", "\n");
-
-                    // Remove Single-Line Comments and Empty Lines
-
-                    if (!lang.short_comment.empty()) {
-                        string new_contents = "";
-                        istringstream stream(contents);
-                        string line;
-                        while (getline(stream, line)) {
-                            if (stripped_starts_with(line, lang.short_comment))
-                                continue;
-                            for (const char &c : line) {
-                                if (c != ' ' && c != '\t') {
-                                    new_contents += line + "\n";
-                                    break;
-                                }
-                            }
-                        }
-                        contents = new_contents;
+                        if (found) continue;
                     }
 
                     // Remove Multi-Line Comments
@@ -644,19 +612,38 @@ LoCHistory create_loc_history(
                         }
                     }
 
-                    // Remove Empty Lines Again
+                    // Remove Single-Line Comments and Empty Lines
 
-                    replace_str(" \n", "\n");
-                    replace_str("\t\n", "\n");
+                    string new_contents = "";
+                    istringstream stream(contents);
+                    string line;
+                    while (getline(stream, line)) {
+                        if (
+                            !lang.short_comment.empty() &&
+                            stripped_starts_with(line, lang.short_comment)
+                        )
+                            continue;
+                        for (const char &c : line) {
+                            if (c != ' ' && c != '\t' && c != '\n') {
+                                new_contents += line + "\n";
+                                break;
+                            }
+                        }
+                    }
+                    contents = new_contents;
 
                     // Finish Cleaning File
 
-                    replace_str("\n\n", "\n");
-
-                    while (contents.length() != 0 && contents[0] == '\n')
-                        contents = contents.substr(1);
-                    while (contents.length() != 0 && contents[contents.length() - 1] == '\n')
-                        contents = contents.substr(0, contents.length() - 1);
+                    if (contents.length() > 0) {
+                        size_t i = 0;
+                        while (i < contents.length() && contents[i] == '\n') i++;
+                        contents.erase(0, i);
+                    }
+                    if (contents.length() > 0) {
+                        size_t i = contents.length() - 1;
+                        while (i >= 0 && contents[i] == '\n') i--;
+                        contents.erase(i);
+                    }
 
                     // Calculate File Lines
 
