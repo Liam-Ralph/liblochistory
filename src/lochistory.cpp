@@ -190,9 +190,8 @@ LoCHistory create_loc_history(
         } else {
 
             repo_path =
-                "/tmp/git-loc-history/" / filesystem::path(repo_name + to_string(get_time_ms()));
+                "/tmp/lochistory/" / filesystem::path(repo_name + to_string(get_time_ms()));
             filesystem::remove_all(repo_path);
-            filesystem::create_directories(repo_path);
 
         }
 
