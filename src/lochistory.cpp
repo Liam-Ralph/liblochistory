@@ -142,7 +142,7 @@ void handle_git_error(int error, const string &function_name, const filesystem::
  */
 LoCHistory create_loc_history(
     const string &git_repo_path, vector<filesystem::path> &excluded_paths,
-    const bool cloning, const string &branch,
+    const bool cloning, string &branch,
     const filesystem::path &cache_path, const bool cache_results, const bool cache_repo,
     const function<void(int)> on_progress, const function<void(string)> on_section_change
 ) {
@@ -208,9 +208,12 @@ LoCHistory create_loc_history(
                 "git_repository_open cached repository", lock_path
             );
 
+            // Pull Changes
+
         } else {
 
             // Clone Repository
+            // Can be cloning into /tmp or into cached repo location
 
             if (on_progress != nullptr) {
 
@@ -457,6 +460,18 @@ LoCHistory create_loc_history(
     git_commit *git_commit = nullptr;
     git_revwalk_new(&repo_walker, repo);
     git_revwalk_push_head(repo_walker);
+
+    // Save Branch Name
+    // branch is now refs/heads/branch
+
+    if (branch.empty()) {
+        git_reference* head = nullptr;
+        handle_git_error(git_repository_head(&head, repo), "git_repository_head", lock_path);
+        branch = git_reference_name(head);
+        git_reference_free(head);
+    } else {
+        branch = "refs/heads/" + branch;
+    }
 
     // Count Commits
 
@@ -748,6 +763,27 @@ LoCHistory create_loc_history(
         }
 
     }
+
+    // Checkout Branch to Fix Detached Head
+
+    git_object* target = nullptr;
+    handle_git_error(
+        git_revparse_single(&target, repo, branch.c_str()),
+        "git_revparse_single", lock_path
+    );
+
+    git_checkout_options opts = GIT_CHECKOUT_OPTIONS_INIT;
+    opts.checkout_strategy = GIT_CHECKOUT_SAFE;
+
+    handle_git_error(
+        git_checkout_tree(repo, target, &opts), "git_checkout_tree checkout branch", lock_path
+    );
+
+    handle_git_error(
+        git_repository_set_head(repo, branch.c_str()), "git_repository_set_head", lock_path
+    );
+
+    git_object_free(target);
 
     // Close git2
 
