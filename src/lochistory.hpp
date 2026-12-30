@@ -139,15 +139,16 @@ class LoCHistory {
 
 // Functions
 
-void throw_git_error(
-    const std::string &function_name, int error, const std::filesystem::path &lock_path
+void handle_git_error(
+    int error, const std::string &description, const std::filesystem::path &lock_path
 );
 
 LoCHistory create_loc_history(
     const std::string &git_repo_path, std::vector<std::filesystem::path> &excluded_paths,
-    const bool cloning, const std::string &branch,
+    const bool cloning, std::string branch,
     const std::filesystem::path &cache_path, const bool cache_results, const bool cache_repo,
-    const std::function<void(int)> on_progress, const std::function<void(std::string)> on_section_change
+    const std::function<void(int)> on_progress,
+    const std::function<void(std::string)> on_section_change
 );
 
 

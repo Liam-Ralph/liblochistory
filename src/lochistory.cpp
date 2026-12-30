@@ -89,23 +89,22 @@ long get_time_ms() {
 }
 
 /**
- * Handle errors from libgit2.
+ * Handle errors from a libgit2 function.
  * 
  * If `error` is not 0, throws a runtime error, which should be handled by the
  * calling application.
  * 
- * @param error The error number returned by the failed function.
- * @param function_name The name of the function that failed, or some
- * description.
+ * @param error The error number returned by the function.
+ * @param description A description of the function that was called.
  * @param lock_path Path of the lock file, which is deleted before throwing.
  */
-void handle_git_error(int error, const string &function_name, const filesystem::path &lock_path) {
+void handle_git_error(int error, const string &description, const filesystem::path &lock_path) {
     if (error != 0) {
         if (filesystem::exists(lock_path))
             filesystem::remove(lock_path);
         const git_error *e = git_error_last();
         throw runtime_error(
-            function_name + " error " +
+            description + " error " +
             to_string(error) + "/" + to_string(e->klass) + ": " + e->message
         );
     }
@@ -142,7 +141,7 @@ void handle_git_error(int error, const string &function_name, const filesystem::
  */
 LoCHistory create_loc_history(
     const string &git_repo_path, vector<filesystem::path> &excluded_paths,
-    const bool cloning, string &branch,
+    const bool cloning, string branch,
     const filesystem::path &cache_path, const bool cache_results, const bool cache_repo,
     const function<void(int)> on_progress, const function<void(string)> on_section_change
 ) {
