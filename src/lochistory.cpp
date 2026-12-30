@@ -89,24 +89,26 @@ long get_time_ms() {
 }
 
 /**
- * Get and throw most recent error from git2.
+ * Handle errors from libgit2.
  * 
- * Output includes the error returned by the failed function, and the category
- * and message of the most recent git2 error. Throws a runtime error, which
- * should be caught by the caller of create_loc_history.
+ * If `error` is not 0, throws a runtime error, which should be handled by the
+ * calling application.
  * 
+ * @param error The error number returned by the failed function.
  * @param function_name The name of the function that failed, or some
  * description.
- * @param error The error number returned by the failed function.
+ * @param lock_path Path of the lock file, which is deleted before throwing.
  */
-void throw_git_error(const string &function_name, int error, const filesystem::path &lock_path) {
-    const git_error *e = git_error_last();
-    if (filesystem::exists(lock_path))
-        filesystem::remove(lock_path);
-    throw runtime_error(
-        function_name + " error " +
-        to_string(error) + "/" + to_string(e->klass) + ": " + e->message
-    );
+void handle_git_error(int error, const string &function_name, const filesystem::path &lock_path) {
+    if (error != 0) {
+        if (filesystem::exists(lock_path))
+            filesystem::remove(lock_path);
+        const git_error *e = git_error_last();
+        throw runtime_error(
+            function_name + " error " +
+            to_string(error) + "/" + to_string(e->klass) + ": " + e->message
+        );
+    }
 }
 
 /**
@@ -201,15 +203,14 @@ LoCHistory create_loc_history(
 
             // Open Cached Repository
 
-            int error = git_repository_open(&repo, repo_path.c_str());
-            if (error != 0)
-                throw_git_error("git_repository_open cached repository", error, lock_path);
+            handle_git_error(
+                git_repository_open(&repo, repo_path.c_str()),
+                "git_repository_open cached repository", lock_path
+            );
 
         } else {
 
             // Clone Repository
-
-            int error;
 
             if (on_progress != nullptr) {
 
@@ -293,16 +294,19 @@ LoCHistory create_loc_history(
 
                 // Clone Repository
 
-                error = git_clone(&repo, git_repo_path.c_str(), repo_path.c_str(), &opts);
+                handle_git_error(
+                    git_clone(&repo, git_repo_path.c_str(), repo_path.c_str(), &opts),
+                    "git clone", lock_path
+                );
 
             } else {
 
-                error = git_clone(&repo, git_repo_path.c_str(), repo_path.c_str(), nullptr);
+                handle_git_error(
+                    git_clone(&repo, git_repo_path.c_str(), repo_path.c_str(), nullptr),
+                    "git clone", lock_path
+                );
 
             }
-
-            if (error != 0)
-                throw_git_error("git_clone", error, lock_path);
 
         }
 
@@ -311,9 +315,9 @@ LoCHistory create_loc_history(
 
         repo_path = git_repo_path;
 
-        int error = git_repository_open(&repo, repo_path.c_str());
-        if (error != 0)
-            throw_git_error("git_repository_open local repository", error, lock_path);
+        handle_git_error(
+            git_repository_open(&repo, repo_path.c_str()), "git_repository_open", lock_path
+        );
 
     }
 
@@ -441,13 +445,12 @@ LoCHistory create_loc_history(
     // Get Commit History
 
     if (branch.size() > 0) {
-        int error = git_repository_set_head(repo, ("refs/remotes/origin/" + branch).c_str());
-        if (error != 0)
-            throw_git_error("git_repository_set_head", error, lock_path);
+        handle_git_error(
+            git_repository_set_head(repo, ("refs/remotes/origin/" + branch).c_str()),
+            "git_repository_set_head", lock_path
+        );
     }
-    int error = git_checkout_head(repo, nullptr);
-    if (error != 0)
-        throw_git_error("git_checkout_head", error, lock_path);
+    handle_git_error(git_checkout_head(repo, nullptr), "git_checkout_head", lock_path);
 
     git_revwalk *repo_walker = nullptr;
     git_oid oid;
@@ -697,9 +700,10 @@ LoCHistory create_loc_history(
 
                     git_checkout_options opts = GIT_CHECKOUT_OPTIONS_INIT;
                     opts.checkout_strategy = GIT_CHECKOUT_FORCE;
-                    int error = git_checkout_tree(repo, (const git_object *)commit_tree, &opts);
-                    if (error != 0)
-                        throw_git_error("git_checkout_tree", error, lock_path);
+                    handle_git_error(
+                        git_checkout_tree(repo, (const git_object *)commit_tree, &opts),
+                        "git_checkout_tree", lock_path
+                    );
 
                     // Process Files
 
