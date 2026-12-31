@@ -126,8 +126,7 @@ void handle_git_error(int error, const string &description, const filesystem::pa
  * to entire paths (i.e. "foo" will match "/foo" and "/bar/foo").
  * @param cloning Whether the path is a URL that requires cloning. Used for
  * to prevent redundancy, since this is usually checked by the caller anyway.
- * @param branch The branch to checkout. An empty string will checkout the
- * default branch.
+ * @param branch The branch to checkout.
  * @param cache_path The path to the cache directory.
  * @param cache_results Whether to cache the produced results. Does not impact
  * the functions attempting to read existing cache files during history
@@ -161,6 +160,8 @@ LoCHistory create_loc_history(
     filesystem::path repo_path;
     string repo_name = git_repo_path.substr(git_repo_path.rfind('/') + 1);
     filesystem::path lock_path = "";
+
+    string remote_branch = "refs/remotes/origin/" + branch;
 
     // Get Repository Name
 
@@ -207,7 +208,38 @@ LoCHistory create_loc_history(
                 "git_repository_open cached repository", lock_path
             );
 
-            // Pull Changes
+            // Checkout Correct Remote Branch
+
+            // Fetch
+
+            git_remote *remote = nullptr;
+            handle_git_error(
+                git_remote_lookup(&remote, repo, "origin"), "git_remote_lookup", lock_path
+            );
+
+            string refspec = "refs/heads/" + branch + ":" + remote_branch;
+            git_strarray refspecs{};
+            refspecs.count = 1;
+            char *refspecs_data[] = { refspec.data() };
+            refspecs.strings = refspecs_data;
+            handle_git_error(
+                git_remote_fetch(remote, &refspecs, nullptr, nullptr), "git_remote_fetch", lock_path
+            );
+
+            // Reset
+
+            git_object *target = nullptr;
+            handle_git_error(
+                git_revparse_single(&target, repo, remote_branch.c_str()),
+                "git_revparse_single open repo", lock_path
+            );
+
+            handle_git_error(
+                git_reset(repo, target, GIT_RESET_HARD, nullptr), "git_reset", lock_path
+            );
+
+            git_object_free(target);
+            git_remote_free(remote);
 
         } else {
 
@@ -767,9 +799,15 @@ LoCHistory create_loc_history(
 
     git_object* target = nullptr;
     handle_git_error(
-        git_revparse_single(&target, repo, branch.c_str()),
-        "git_revparse_single", lock_path
+        git_revparse_single(&target, repo, remote_branch.c_str()),
+        "git_revparse_single fix detached head", lock_path
     );
+
+    handle_git_error(
+        git_reset(repo, target, GIT_RESET_HARD, nullptr), "git_reset", lock_path
+    );
+
+    git_object_free(target);
 
     git_checkout_options opts = GIT_CHECKOUT_OPTIONS_INIT;
     opts.checkout_strategy = GIT_CHECKOUT_SAFE;

@@ -1,3 +1,8 @@
+## Version 1.2.0 (December 2026)
+
+ - Removed support for empty `branch` in `create_loc_history`.
+ - Fixed cached repository not updating.
+
 ## Version 1.1.0 (December 2026)
 
  - Added repository languages to return value.

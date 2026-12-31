@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <iostream>
 #include <vector>
 using namespace std;
 
@@ -13,10 +14,15 @@ int main() {
     long start = chrono::duration_cast<chrono::milliseconds>(
             chrono::system_clock::now().time_since_epoch()
         ).count();
-    vector<Commit> commits = create_loc_history(
-        "https://github.com/liam-ralph/git-loc-history", excluded_paths,
-        true, "", "cache", false, true, f1, f2
-    ).commits;
+    vector<Commit> commits;
+    try {
+        commits = create_loc_history(
+                "https://github.com/liam-ralph/liblochistory", excluded_paths,
+                true, "main", "cache", false, true, f1, f2
+            ).commits;
+    } catch (const runtime_error &e) {
+        cout << e.what() << endl;
+    }
     long end = chrono::duration_cast<chrono::milliseconds>(
             chrono::system_clock::now().time_since_epoch()
         ).count();

@@ -1,6 +1,6 @@
 # liblochistory
 ### Released December 2026
-### Version 1.1.0
+### Version 1.2.0
 ### Updated December 2026
 
 <br>
