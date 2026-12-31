@@ -12,5 +12,6 @@ if [[ -e "build" ]]; then
 fi
 mkdir build
 cd build
-cmake -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release -DREGEX_BACKEND=builtin ..
+cmake -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release \
+    -DREGEX_BACKEND=builtin -DBUILD_TESTS=off ..
 cmake --build . --parallel $(nproc)
