@@ -7,12 +7,14 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <functional>
 #include <iostream>
 #include <unordered_map>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <sstream>
@@ -151,7 +153,6 @@ LoCHistory create_loc_history(
     if (on_section_change != nullptr) on_section_change(SETUP_STR);
 
     vector<Commit> commits = {};
-    vector<reference_wrapper<const Language>> project_languages = {};
 
     // Repository Setup
 
@@ -358,15 +359,16 @@ LoCHistory create_loc_history(
     // Modify Relative Excluded Paths
 
     for (
-        vector<filesystem::path>::iterator it = excluded_paths.begin();
-        it != excluded_paths.end(); it++
+        vector<filesystem::path>::iterator it = excluded_paths.begin(); it != excluded_paths.end();
     ) {
-        const filesystem::path &exc_path = *it;
-        const string &exc_path_str = exc_path.string();
-        if (exc_path_str.size() == 0)
+        const string &exc_path_str = it->string();
+        if (exc_path_str.size() == 0) {
             it = excluded_paths.erase(it);
-        else if (exc_path_str[0] == '/')
-            *it = repo_path / exc_path;
+            continue;
+        }
+        if (exc_path_str[0] == '/')
+            *it = repo_path / it->relative_path();
+        it++;
     }
 
     // Search Results Cache
@@ -445,20 +447,9 @@ LoCHistory create_loc_history(
                     getline(cache_file, language_index_str);
                     string lines_str;
                     getline(cache_file, lines_str);
-                    commit.language_map[languages[stoi(language_index_str)]] =
-                        strtoul(lines_str.c_str(), nullptr, 10);
-                }
-
-                // Erase Extra Language Map Keys
-
-                for (const Language &lang : languages) {
-                    if (commit.language_map[lang] == 0)
-                        commit.language_map.erase(lang);
-                    else if (
-                        find(project_languages.begin(), project_languages.end(), lang) ==
-                        project_languages.end()
-                    )
-                        project_languages.push_back(lang);
+                    commit.lines_map.emplace(
+                        languages[stoi(language_index_str)], strtoul(lines_str.c_str(), nullptr, 10)
+                    );
                 }
 
                 cache_commits.push_back(commit);
@@ -634,7 +625,7 @@ LoCHistory create_loc_history(
                             ) {
                                 file.lines = prev_file.lines;
                                 commit.lines += file.lines;
-                                commit.language_map[lang] += file.lines;
+                                commit.lines_map[lang] += file.lines;
                                 files.push_back(file);
                                 found = true;
                                 break;
@@ -700,7 +691,7 @@ LoCHistory create_loc_history(
                         if (c == '\n') lines++;
                     file.lines = lines;
                     commit.lines += lines;
-                    commit.language_map[lang] += lines;
+                    commit.lines_map[lang] += lines;
 
                     // Add File to Commit
 
@@ -732,7 +723,7 @@ LoCHistory create_loc_history(
             for (const Commit &cache_commit : cache_commits) {
                 if (commit.oid.compare(cache_commit.oid) == 0 && commit.date == cache_commit.date) {
                     commit.lines = cache_commit.lines;
-                    commit.language_map = cache_commit.language_map;
+                    commit.lines_map = cache_commit.lines_map;
                     found_commit = true;
                     break;
                 }
@@ -757,18 +748,6 @@ LoCHistory create_loc_history(
 
                     git_tree_free(commit_tree);
 
-                }
-
-                // Erase Extra Language Map Keys
-
-                for (const Language &lang : languages) {
-                    if (commit.language_map[lang] == 0)
-                        commit.language_map.erase(lang);
-                    else if (
-                        find(project_languages.begin(), project_languages.end(), lang) ==
-                        project_languages.end()
-                    )
-                        project_languages.push_back(lang);
                 }
 
             }
@@ -828,6 +807,27 @@ LoCHistory create_loc_history(
     git_repository_free(repo);
     git_libgit2_shutdown();
 
+    // Finish Commits
+
+    unordered_set<reference_wrapper<const Language>> project_languages_set = {};
+    project_languages_set.reserve(languages.size());
+
+    for (Commit &commit : commits) {
+        for (const Language &language : languages) {
+            if (commit.lines_map.contains(language)) {
+                project_languages_set.insert(language);
+                commit.lines_list.push_back({language, commit.lines_map.at(language)});
+            }
+        }
+    }
+
+    // Create Project Languages
+
+    vector<reference_wrapper<const Language>> project_languages = {};
+    for (const Language &language : languages)
+        if (project_languages_set.contains(language))
+            project_languages.push_back(language);
+
     // Cache Results
 
     if (cache_results) {
@@ -865,11 +865,11 @@ LoCHistory create_loc_history(
 
             cache_str +=
                 commit.oid + "\n" + to_string(commit.date) + "\n" + to_string(commit.lines) + "\n" +
-                to_string(commit.language_map.size()) + "\n";
+                to_string(commit.lines_list.size()) + "\n";
 
             // Languages
             
-            for (const auto &[language, lines] : commit.language_map)
+            for (const auto &[language, lines] : commit.lines_list)
                 cache_str +=
                     to_string(
                         find(languages.begin(), languages.end(), language) - languages.begin()
@@ -884,6 +884,8 @@ LoCHistory create_loc_history(
         ofstream file(results_cache_path);
         if (!file.is_open()) {
             cerr << "Error opening file " << results_cache_path << "." << endl;
+            if (filesystem::exists(lock_path))
+                filesystem::remove(lock_path);
             return LoCHistory(commits, project_languages);
         }
         file << cache_str;

@@ -19,11 +19,14 @@ libgit2.
 // Includes
 
 #include <array>
+#include <cstddef>
 #include <ctime>
 #include <filesystem>
 #include <functional>
-#include <unordered_map>
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
 #include <vector>
 
 
@@ -91,7 +94,7 @@ class File {
         File(std::filesystem::path path) : path(path), lines(0), contents("") {}
 
         std::filesystem::path path; // Absolute path to file
-        size_t lines;
+        std::size_t lines;
         std::string contents; // Empty when file retrieved from cache
 
 };
@@ -103,16 +106,16 @@ class Commit {
     public:
 
         Commit(std::string oid, std::time_t date) :
-            oid(oid), date(date), lines(0), language_map({
-                {python, 0}, {java, 0}, {html, 0}, {css, 0}, {javascript, 0}, {typescript, 0},
-                {c, 0}, {cpp, 0}, {c_sharp, 0}, {go, 0}, {rust, 0}, {shell, 0}
-            }) {}
+            oid(oid), date(date), lines(0) {}
 
         std::string oid; // SHA1 sum, 40 characters
         std::time_t date;
-        size_t lines;
-        std::unordered_map<std::reference_wrapper<const Language>, size_t> language_map;
+        std::size_t lines;
+
         // Lines of code for each language
+        // Map used in processing, vector created at the end
+        std::unordered_map<std::reference_wrapper<const Language>, size_t> lines_map;
+        std::vector<std::pair<std::reference_wrapper<const Language>, size_t>> lines_list;
 
 };
 
