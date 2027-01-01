@@ -30,7 +30,7 @@ int main() {
     file << end - start << "\n";
     for (const Commit &commit : commits) {
         file << "-----------------\n";
-        for (auto &[lang, lines] : commit.language_map) {
+        for (auto &[lang, lines] : commit.lines_list) {
             file << lang.get().name << ": " << lines << "\n";
         }
         file << commit.oid << "\n";
