@@ -581,7 +581,7 @@ LoCHistory create_loc_history(
 
                 } else {
                     for (const Language &lang : languages) {
-                        if (find(lang.ext.begin(), lang.ext.end(), ext) != lang.ext.end()) {
+                        if (find(lang.exts.begin(), lang.exts.end(), ext) != lang.exts.end()) {
                             lang_ptr = &lang;
                             break;
                         }
