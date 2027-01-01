@@ -634,6 +634,12 @@ LoCHistory create_loc_history(
                         if (found) continue;
                     }
 
+                    // Remove CRLF Line Endings
+
+                    size_t pos;
+                    while ((pos = contents.find('\r')) != string::npos)
+                        contents.erase(pos, 1);
+
                     // Remove Multi-Line Comments
 
                     if (!lang.long_comment[0].empty()) {
