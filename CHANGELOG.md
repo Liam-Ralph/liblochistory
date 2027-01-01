@@ -1,7 +1,8 @@
-## Version 1.2.0 (December 2026)
+## Version 1.2.0 (January 2027)
 
  - Removed support for empty `branch` in `create_loc_history`.
  - Fixed cached repository not updating.
+ - Commits are now in chronological order instead of reverse chronological.
 
 ## Version 1.1.0 (December 2026)
 

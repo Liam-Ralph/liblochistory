@@ -821,6 +821,8 @@ LoCHistory create_loc_history(
         }
     }
 
+    reverse(commits.begin(), commits.end());
+
     // Create Project Languages
 
     vector<reference_wrapper<const Language>> project_languages = {};
