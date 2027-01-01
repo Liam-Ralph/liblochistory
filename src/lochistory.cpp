@@ -876,7 +876,7 @@ LoCHistory create_loc_history(
                 to_string(commit.lines_list.size()) + "\n";
 
             // Languages
-            
+
             for (const auto &[language, lines] : commit.lines_list)
                 cache_str +=
                     to_string(
